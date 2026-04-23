@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crop Recommendation Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #f7f9fc;
+            --text-color: #333333;
+            --card-bg: #ffffff;
+            --primary: #4caf50;
+            --primary-hover: #45a049;
+            --border: #e0e0e0;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            --header-bg: #ffffff;
+            --metric-title: #777777;
+            --metric-val: #333333;
+            --input-bg: #ffffff;
+            --input-border: #cccccc;
+            --bg-accent: #e8f5e9;
+        }
+
+        [data-theme='dark'] {
+            --bg-color: #121212;
+            --text-color: #e0e0e0;
+            --card-bg: #1e1e1e;
+            --primary: #66bb6a;
+            --primary-hover: #81c784;
+            --border: #333333;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.5);
+            --header-bg: #1e1e1e;
+            --metric-title: #bbbbbb;
+            --metric-val: #ffffff;
+            --input-bg: #2c2c2c;
+            --input-border: #444444;
+            --bg-accent: #1b5e20;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .theme-toggle {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            color: var(--text-color);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .metrics-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .metric-card {
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+
+        .metric-card h3 {
+            font-size: 0.9rem;
+            color: var(--metric-title);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .metric-card p {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: var(--metric-val);
+        }
+
+        .tabs-header {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 10px;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-color);
+            padding: 10px 20px;
+            font-size: 1rem;
+            cursor: pointer;
+            border-radius: 8px;
+            opacity: 0.7;
+        }
+
+        .tab-btn.active {
+            opacity: 1;
+            background-color: var(--bg-accent);
+            color: var(--primary);
+            font-weight: bold;
+        }
+
+        .tab-content {
+            display: none;
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Predictor Styles */
+        .predictor-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .predictor-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .form-group input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--input-border);
+            border-radius: 6px;
+            background-color: var(--input-bg);
+            color: var(--text-color);
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .slider-container input[type="range"] {
+            flex-grow: 1;
+        }
+        
+        .slider-value {
+            min-width: 50px;
+            text-align: right;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        button.btn-primary {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            width: 100%;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+
+        button.btn-primary:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .results-area {
+            background-color: var(--bg-accent);
+            padding: 20px;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .results-area.active {
+            display: block;
+        }
+
+        .result-item {
+            margin-bottom: 15px;
+        }
+
+        .confidence-bar-container {
+            width: 100%;
+            background-color: var(--input-border);
+            border-radius: 4px;
+            overflow: hidden;
+            height: 12px;
+            margin-top: 5px;
+        }
+
+        .confidence-bar {
+            height: 100%;
+            border-radius: 4px;
+        }
+
+        /* Chart Styles */
+        .controls {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .controls select {
+            padding: 10px;
+            border-radius: 6px;
+            background-color: var(--input-bg);
+            color: var(--text-color);
+            border: 1px solid var(--input-border);
+        }
+
+        .custom-legend {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.9rem;
+        }
+
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 3px;
+        }
+
+        .chart-container {
+            width: 100%;
+            height: 400px;
+            position: relative;
+        }
+
+        /* Heatmap Styles */
+        .heatmap-container {
+            overflow-x: auto;
+        }
+
+        table.heatmap {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: center;
+            font-size: 0.9rem;
+        }
+
+        table.heatmap th, table.heatmap td {
+            padding: 12px;
+            border: 1px solid var(--border);
+        }
+
+        table.heatmap th {
+            font-weight: bold;
+            background-color: var(--bg-accent);
+        }
+
+        .heatmap-cell {
+            color: #fff;
+            text-shadow: 0 0 2px rgba(0,0,0,0.8);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🌱 Crop Recommendation Dashboard</h1>
+        <button class="theme-toggle" onclick="toggleTheme()">🌓 Toggle Mode</button>
+    </div>
+
+    <div class="metrics-container">
+        <div class="metric-card">
+            <h3>Models Trained</h3>
+            <p>3</p>
+        </div>
+        <div class="metric-card">
+            <h3>RF Accuracy</h3>
+            <p>99.3%</p>
+        </div>
+        <div class="metric-card">
+            <h3>DT Accuracy</h3>
+            <p>97.8%</p>
+        </div>
+        <div class="metric-card">
+            <h3>KNN Accuracy</h3>
+            <p>97.5%</p>
+        </div>
+    </div>
+
+    <div class="tabs-header">
+        <button class="tab-btn active" onclick="switchTab('tab-predict')">Crop Predictor</button>
+        <button class="tab-btn" onclick="switchTab('tab-compare')">Model Comparison</button>
+        <button class="tab-btn" onclick="switchTab('tab-heatmap')">Feature Heatmap</button>
+    </div>
+
+    <!-- Tab 1: Crop Predictor -->
+    <div id="tab-predict" class="tab-content active">
+        <div class="predictor-grid">
+            <div class="inputs-section">
+                <h3>Input Parameters</h3>
+                <br>
+                <div class="form-group">
+                    <label>Nitrogen (N)</label>
+                    <input type="number" id="in-n" value="90" min="0" max="140">
+                </div>
+                <div class="form-group">
+                    <label>Phosphorous (P)</label>
+                    <input type="number" id="in-p" value="42" min="0" max="145">
+                </div>
+                <div class="form-group">
+                    <label>Potassium (K)</label>
+                    <input type="number" id="in-k" value="43" min="0" max="205">
+                </div>
+                <div class="form-group">
+                    <label><span>Temperature (°C)</span> <span class="slider-value" id="val-temp">20.8</span></label>
+                    <div class="slider-container">
+                        <input type="range" id="in-temp" value="20.8" min="0" max="50" step="0.1" oninput="updateSliderVal('in-temp', 'val-temp', '°C')">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label><span>Humidity (%)</span> <span class="slider-value" id="val-hum">82.0</span></label>
+                    <div class="slider-container">
+                        <input type="range" id="in-hum" value="82.0" min="0" max="100" step="0.1" oninput="updateSliderVal('in-hum', 'val-hum', '%')">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label><span>pH Level</span> <span class="slider-value" id="val-ph">6.5</span></label>
+                    <div class="slider-container">
+                        <input type="range" id="in-ph" value="6.5" min="0" max="14" step="0.1" oninput="updateSliderVal('in-ph', 'val-ph', '')">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label><span>Rainfall (mm)</span> <span class="slider-value" id="val-rain">202.9</span></label>
+                    <div class="slider-container">
+                        <input type="range" id="in-rain" value="202.9" min="0" max="300" step="0.1" oninput="updateSliderVal('in-rain', 'val-rain', '')">
+                    </div>
+                </div>
+                <button class="btn-primary" onclick="recommendCrop()">Recommend Crop</button>
+            </div>
+            
+            <div class="results-section">
+                <h3>Prediction Results</h3>
+                <br>
+                <div id="prediction-output" class="results-area">
+                    <div class="result-item">
+                        <strong>Recommended Crop:</strong> <span id="out-crop" style="font-size: 1.5rem; color: var(--primary); font-weight: bold; text-transform: capitalize;">-</span>
+                    </div>
+                    <div class="result-item">
+                        <strong>Intercrop Suggestion:</strong> <span id="out-intercrop" style="font-weight: bold;">-</span>
+                    </div>
+                    <hr style="border: 0; border-top: 1px solid var(--border); margin: 20px 0;">
+                    <h4>Model Confidences</h4>
+                    <br>
+                    <div class="result-item">
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>Random Forest</span>
+                            <span id="conf-rf-val">98%</span>
+                        </div>
+                        <div class="confidence-bar-container">
+                            <div class="confidence-bar" id="conf-rf-bar" style="width: 98%; background-color: #4caf50;"></div>
+                        </div>
+                    </div>
+                    <div class="result-item">
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>Decision Tree</span>
+                            <span id="conf-dt-val">95%</span>
+                        </div>
+                        <div class="confidence-bar-container">
+                            <div class="confidence-bar" id="conf-dt-bar" style="width: 95%; background-color: #ff9800;"></div>
+                        </div>
+                    </div>
+                    <div class="result-item">
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>KNN</span>
+                            <span id="conf-knn-val">92%</span>
+                        </div>
+                        <div class="confidence-bar-container">
+                            <div class="confidence-bar" id="conf-knn-bar" style="width: 92%; background-color: #2196f3;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 2: Model Comparison -->
+    <div id="tab-compare" class="tab-content">
+        <div class="controls">
+            <select id="chart-type" onchange="updateChart()">
+                <option value="bar">Bar Chart</option>
+                <option value="radar">Radar Chart</option>
+                <option value="line">Line Chart</option>
+            </select>
+            <select id="chart-filter" onchange="updateChart()">
+                <option value="all">Compare All Models</option>
+                <option value="rf">Random Forest Only</option>
+                <option value="dt">Decision Tree Only</option>
+                <option value="knn">KNN Only</option>
+            </select>
+        </div>
+        <div class="custom-legend" id="custom-legend">
+            <!-- Populated via JS -->
+        </div>
+        <div class="chart-container">
+            <canvas id="comparisonChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Tab 3: Feature Heatmap -->
+    <div id="tab-heatmap" class="tab-content">
+        <h3>Correlation Heatmap</h3>
+        <p style="margin-bottom: 20px; font-size: 0.9rem; color: var(--metric-title);">Visualizing hardcoded Pearson correlation matrix</p>
+        <div class="heatmap-container">
+            <table class="heatmap" id="heatmap-table">
+                <!-- Populated via JS -->
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // Theme Toggle
+        function toggleTheme() {
+            const body = document.body;
+            if (body.getAttribute('data-theme') === 'dark') {
+                body.removeAttribute('data-theme');
+            } else {
+                body.setAttribute('data-theme', 'dark');
+            }
+            if(chartInstance) {
+                updateChart(); // Retheme chart texts
+            }
+        }
+
+        // Tab Switching
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            event.target.classList.add('active');
+            
+            if (tabId === 'tab-compare' && chartInstance) {
+                chartInstance.resize();
+            }
+        }
+
+        // Slider Sync
+        function updateSliderVal(inputId, outputId, unit) {
+            const val = document.getElementById(inputId).value;
+            document.getElementById(outputId).innerText = val + unit;
+        }
+
+        // --- CROP PREDICTION LOGIC ---
+        async function recommendCrop() {
+            // Gather input data from dashboard
+            const data = {
+                N: parseFloat(document.getElementById('in-n').value),
+                P: parseFloat(document.getElementById('in-p').value),
+                K: parseFloat(document.getElementById('in-k').value),
+                temperature: parseFloat(document.getElementById('in-temp').value),
+                humidity: parseFloat(document.getElementById('in-hum').value),
+                ph: parseFloat(document.getElementById('in-ph').value),
+                rainfall: parseFloat(document.getElementById('in-rain').value)
+            };
+
+            // Set loading state
+            document.getElementById('out-crop').innerText = "Predicting...";
+            document.getElementById('prediction-output').classList.add('active');
+
+            try {
+                // Call real backend API
+                const response = await fetch('/api/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                // Update UI with real prediction
+                document.getElementById('out-crop').innerText = result.prediction;
+                document.getElementById('out-intercrop').innerText = result.intercrop;
+
+                // Update confidences from real models
+                const rfConf = result.confidences.rf;
+                const dtConf = result.confidences.dt;
+                const knnConf = result.confidences.knn;
+
+                document.getElementById('conf-rf-val').innerText = rfConf + '%';
+                document.getElementById('conf-rf-bar').style.width = rfConf + '%';
+                
+                document.getElementById('conf-dt-val').innerText = dtConf + '%';
+                document.getElementById('conf-dt-bar').style.width = dtConf + '%';
+                
+                document.getElementById('conf-knn-val').innerText = knnConf + '%';
+                document.getElementById('conf-knn-bar').style.width = knnConf + '%';
+
+            } catch(error) {
+                console.error("Error making prediction:", error);
+                document.getElementById('out-crop').innerText = "Error - Is Server Running?";
+                document.getElementById('out-intercrop').innerText = "-";
+            }
+        }
+
+        // --- CHART JS LOGIC ---
+        let chartInstance = null;
+        
+        const chartColors = {
+            rf: 'rgba(76, 175, 80, 0.7)',
+            rfBorder: 'rgba(76, 175, 80, 1)',
+            dt: 'rgba(255, 152, 0, 0.7)',
+            dtBorder: 'rgba(255, 152, 0, 1)',
+            knn: 'rgba(33, 150, 243, 0.7)',
+            knnBorder: 'rgba(33, 150, 243, 1)'
+        };
+
+        const metricsData = ['Precision', 'Recall', 'F1-Score', 'Support Accuracy'];
+        const datasets = {
+            rf: { label: 'Random Forest', data: [99.1, 99.4, 99.3, 99.3], backgroundColor: chartColors.rf, borderColor: chartColors.rfBorder, borderWidth: 2 },
+            dt: { label: 'Decision Tree', data: [97.5, 98.0, 97.8, 97.6], backgroundColor: chartColors.dt, borderColor: chartColors.dtBorder, borderWidth: 2 },
+            knn: { label: 'KNN', data: [97.0, 97.9, 97.5, 97.2], backgroundColor: chartColors.knn, borderColor: chartColors.knnBorder, borderWidth: 2 }
+        };
+
+        function updateChart() {
+            const ctx = document.getElementById('comparisonChart').getContext('2d');
+            const type = document.getElementById('chart-type').value;
+            const filter = document.getElementById('chart-filter').value;
+            
+            let activeDatasets = [];
+            if (filter === 'all') activeDatasets = [datasets.rf, datasets.dt, datasets.knn];
+            else if (filter === 'rf') activeDatasets = [datasets.rf];
+            else if (filter === 'dt') activeDatasets = [datasets.dt];
+            else if (filter === 'knn') activeDatasets = [datasets.knn];
+
+            const isDark = document.body.getAttribute('data-theme') === 'dark';
+            const textColor = isDark ? '#e0e0e0' : '#333333';
+            const gridColor = isDark ? '#444' : '#e0e0e0';
+
+            if (chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: type,
+                data: {
+                    labels: metricsData,
+                    datasets: activeDatasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false } // We use custom HTML legend
+                    },
+                    scales: type === 'bar' || type === 'line' ? {
+                        y: {
+                            min: 90,
+                            max: 100,
+                            ticks: { color: textColor },
+                            grid: { color: gridColor }
+                        },
+                        x: {
+                            ticks: { color: textColor },
+                            grid: { color: gridColor }
+                        }
+                    } : {
+                        r: {
+                            min: 90,
+                            max: 100,
+                            pointLabels: { color: textColor },
+                            grid: { color: gridColor },
+                            angleLines: { color: gridColor }
+                        }
+                    }
+                }
+            });
+
+            renderCustomLegend(activeDatasets);
+        }
+
+        function renderCustomLegend(activeDatasets) {
+            const legendDiv = document.getElementById('custom-legend');
+            legendDiv.innerHTML = '';
+            activeDatasets.forEach(ds => {
+                legendDiv.innerHTML += `
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: ${ds.borderColor}"></div>
+                        <span style="color: var(--text-color)">${ds.label}</span>
+                    </div>
+                `;
+            });
+        }
+
+        // --- HEATMAP LOGIC ---
+        const mapFeatures = ['N', 'P', 'K', 'Temp', 'Humid', 'pH', 'Rain'];
+        // Hardcoded pseudo-correlation matrix
+        const calcCorr = [
+            [ 1.00, -0.23, -0.14,  0.03,  0.19,  0.10,  0.06],
+            [-0.23,  1.00,  0.74, -0.13, -0.12, -0.14, -0.06],
+            [-0.14,  0.74,  1.00, -0.16,  0.19, -0.17, -0.05],
+            [ 0.03, -0.13, -0.16,  1.00,  0.21, -0.02, -0.03],
+            [ 0.19, -0.12,  0.19,  0.21,  1.00, -0.01,  0.09],
+            [ 0.10, -0.14, -0.17, -0.02, -0.01,  1.00, -0.11],
+            [ 0.06, -0.06, -0.05, -0.03,  0.09, -0.11,  1.00]
+        ];
+
+        function getHeatmapColor(value) {
+            // value is from -1 to 1. 
+            // -1 -> Blue, 0 -> White / Greyish, 1 -> Red
+            // Normalized to 0-1
+            let norm = (value + 1) / 2;
+            
+            // simple continuous interpolation:
+            // Blue: rgba(33, 150, 243, X)
+            // Red: rgba(244, 67, 54, X)
+            if (value > 0) {
+                return `rgba(244, 67, 54, ${Math.min(value + 0.3, 1)})`; // Reddish
+            } else if (value < 0) {
+                return `rgba(33, 150, 243, ${Math.min(Math.abs(value) + 0.3, 1)})`; // Blueish
+            } else {
+                return `rgba(150, 150, 150, 0.2)`;
+            }
+        }
+
+        function initHeatmap() {
+            const table = document.getElementById('heatmap-table');
+            
+            // Header
+            let thead = '<tr><th>Feature</th>';
+            mapFeatures.forEach(f => {
+                thead += `<th>${f}</th>`;
+            });
+            thead += '</tr>';
+            table.innerHTML += thead;
+
+            // Body
+            for (let i = 0; i < calcCorr.length; i++) {
+                let row = `<tr><th>${mapFeatures[i]}</th>`;
+                for (let j = 0; j < calcCorr[i].length; j++) {
+                    const val = calcCorr[i][j];
+                    const color = getHeatmapColor(val);
+                    row += `<td class="heatmap-cell" style="background-color: ${color}">${val.toFixed(2)}</td>`;
+                }
+                row += '</tr>';
+                table.innerHTML += row;
+            }
+        }
+
+        // Initialize things on load
+        window.onload = function() {
+            updateChart();
+            initHeatmap();
+        };
+
+    </script>
+</body>
+</html>
